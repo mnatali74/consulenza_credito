@@ -1,0 +1,79 @@
+{% extends 'base.html' %}
+
+{% block title %}Importa Fatture - {{ azienda.denominazione or azienda.cuaa }}{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <h2><i class="bi bi-cloud-arrow-up-fill"></i> Importa Fatture Elettroniche</h2>
+    <a href="{{ url_for('fatture_azienda', azienda_id=azienda.id) }}" class="btn btn-outline-secondary">
+        <i class="bi bi-arrow-left"></i> Torna alle Fatture
+    </a>
+</div>
+
+<div class="row">
+    <div class="col-md-8">
+        <div class="card">
+            <div class="card-header">
+                <strong>Azienda:</strong> {{ azienda.denominazione or azienda.cuaa }}
+                {% if azienda.partita_iva %} (P.IVA: {{ azienda.partita_iva }}){% endif %}
+                {% if azienda.titolare_cf %} | CF: {{ azienda.titolare_cf }}{% endif %}
+            </div>
+            <div class="card-body">
+                <form method="POST" enctype="multipart/form-data">
+                    <div class="mb-3">
+                        <label for="file_zip" class="form-label">Seleziona archivio ZIP fatture (upload HTTP)</label>
+                        <input type="file" class="form-control" id="file_zip" name="file_zip" accept=".zip">
+                        <div class="form-text text-muted">
+                            Carica un file ZIP tramite browser. <span class="text-warning"><i class="bi bi-exclamation-triangle"></i> Limite imposto dal server (nginx): file troppo grandi generano errore 413.</span><br>
+                            In alternativa usa il campo "Percorso file sul server" qui sotto.
+                        </div>
+                    </div>
+                    <div class="mb-3">
+                        <label for="file_path" class="form-label">Oppure: Percorso file sul server (bypassa nginx)</label>
+                        <input type="text" class="form-control" id="file_path" name="file_path"
+                               placeholder="es. static/uploads/fatture_esempio.zip">
+                        <div class="form-text">
+                            Se il file ZIP è già presente nel filesystem del codespace (caricato via VS Code o terminale),
+                            inserisci qui il percorso completo. Questo metodo <strong>non passa attraverso HTTP</strong>
+                            e non è soggetto al limite di nginx.
+                        </div>
+                    </div>
+                    <div class="mb-3">
+                        <label for="openrouter_api_key" class="form-label">Chiave API OpenRouter (per classificazione AI prodotti)</label>
+                        <input type="password" class="form-control" id="openrouter_api_key" name="openrouter_api_key"
+                               placeholder="sk-or-... (opzionale, salvata sull'azienda)"
+                               value="{{ azienda.openrouter_api_key or '' }}">
+                        <div class="form-text">
+                            Usa il modello <strong>google/gemma-4-26b-a4b-it:free</strong> su OpenRouter per attribuire
+                            automaticamente la categoria ai prodotti non ancora censiti. La chiave viene memorizzata
+                            sull'azienda e riutilizzata alle importazioni successive.
+                        </div>
+                    </div>
+                    <div class="alert alert-info">
+                        <i class="bi bi-info-circle"></i>
+                        <strong>Struttura ZIP attesa:</strong> <code>2024/Ricevute/</code> e <code>2024/emesse/</code> con file XML.
+                        I file <code>.p7m</code> (firmati digitalmente) e <code>informazioni_associate</code> vengono ignorati.
+                    </div>
+                    <button type="submit" class="btn btn-primary">
+                        <i class="bi bi-cloud-arrow-up-fill"></i> Importa Fatture
+                    </button>
+                </form>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="card bg-light">
+            <div class="card-header"><i class="bi bi-info-circle"></i> Informazioni</div>
+            <div class="card-body">
+                <ul class="list-unstyled">
+                    <li><i class="bi bi-check2 text-success"></i> Estrae dati da XML FatturaPA v1.2</li>
+                    <li><i class="bi bi-check2 text-success"></i> Rileva numero, data, importo, IVA</li>
+                    <li><i class="bi bi-check2 text-success"></i> Estrae righe di dettaglio prodotti</li>
+                    <li><i class="bi bi-check2 text-success"></i> Evita duplicati (numero + anno)</li>
+                    <li><i class="bi bi-check2 text-success"></i> Filtra per CF/P.IVA azienda</li>
+                </ul>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

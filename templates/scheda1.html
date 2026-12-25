@@ -1,0 +1,106 @@
+{% extends 'base.html' %}
+
+{% block title %}Scheda 1 - Caricamento Dati{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+    <div class="col-md-8">
+        <div class="card shadow">
+            <div class="card-header bg-primary text-white">
+                <h4><i class="bi bi-cloud-arrow-up"></i> Scheda 1 - Caricamento Dati</h4>
+            </div>
+            <div class="card-body">
+                <p class="text-muted">Carica il PDF del <strong>Fascicolo Aziendale AGEA</strong> per estrarre automaticamente anagrafica, particelle catastali e dati zootecnici.</p>
+
+                <form method="POST" enctype="multipart/form-data">
+                    <div class="mb-4">
+                        <label class="form-label">File PDF Fascicolo Aziendale</label>
+                        <input type="file" class="form-control" name="fascicolo_pdf" accept=".pdf" required>
+                        <div class="form-text">Formato: PDF (max 50 MB). Esempio: <em>fascicolo_azienda_esempio.pdf</em></div>
+                    </div>
+                    <div class="mb-4">
+                        <label class="form-label">File PDF UMA (opzionale - Parco Macchine)</label>
+                        <input type="file" class="form-control" name="uma_pdf" accept=".pdf">
+                        <div class="form-text">Formato: PDF (max 50 MB). Esempio: <em>UMA.pdf</em></div>
+                    </div>
+                    <div class="mb-4">
+                        <label class="form-label">File ZIP Fatture Elettroniche (opzionale - upload HTTP)</label>
+                        <input type="file" class="form-control" name="fatture_zip" accept=".zip">
+                        <div class="form-text text-muted">
+                            Carica un file ZIP tramite browser. <span class="text-warning"><i class="bi bi-exclamation-triangle"></i> Limite imposto dal server (nginx): file troppo grandi generano errore 413.</span><br>
+                            Archivio ZIP contenente fatture elettroniche XML (formato FatturaPA/SDI), anche per più anni (es. <code>2024/Ricevute/</code>, <code>2024/emesse/</code>).
+                        </div>
+                    </div>
+                    <div class="mb-4">
+                        <label class="form-label">Oppure: Percorso file ZIP sul server (bypassa nginx)</label>
+                        <input type="text" class="form-control" name="fatture_zip_path"
+                               placeholder="es. static/uploads/fatture_esempio.zip">
+                        <div class="form-text">
+                            Se il file ZIP è già presente nel filesystem del codespace (caricato via VS Code o terminale),
+                            inserisci qui il percorso completo. Questo metodo <strong>non passa attraverso HTTP</strong>
+                            e non è soggetto al limite di nginx.<br>
+                            <strong>Verifica:</strong> le fatture saranno importate solo se il CF/P.IVA/CUAA nella fattura corrisponde a quello dell'azienda del fascicolo.
+                        </div>
+                    </div>
+                    <div class="mb-4">
+                        <label class="form-label">File PDF Visura Catastale (opzionale - upload HTTP)</label>
+                        <input type="file" class="form-control" name="visura_pdf" accept=".pdf">
+                        <div class="form-text text-muted">
+                            Carica una Visura Catastale/Camerale per estrarre i beni immobili di proprietà.<br>
+                            <span class="text-warning"><i class="bi bi-exclamation-triangle"></i> Limite nginx: file troppo grandi generano errore 413.</span>
+                        </div>
+                    </div>
+                    <div class="mb-4">
+                        <label class="form-label">Oppure: Percorso file Visura sul server (bypassa nginx)</label>
+                        <input type="text" class="form-control" name="visura_path"
+                               placeholder="es. static/uploads/visura_esempio.pdf">
+                        <div class="form-text">
+                            Se il file PDF è già presente nel filesystem del codespace, inserisci il percorso completo.
+                            <strong>Verifica:</strong> i beni immobili saranno importati solo se intestati al CF/P.IVA dell'azienda del fascicolo.
+                        </div>
+                    </div>
+                    <button type="submit" class="btn btn-primary btn-lg w-100">
+                        <i class="bi bi-file-earmark-richtext"></i> Avvia Parsing e Importa in DB
+                    </button>
+                </form>
+
+                <hr class="my-4">
+
+                <h6><i class="bi bi-info-circle"></i> Fonti documentali gestite (Scheda 1):</h6>
+                <div class="row">
+                    <div class="col-md-6 mb-2">
+                        <span class="badge bg-secondary">1</span> Fascicolo Aziendale (anagrafica, SAU/SAT, titoli PAC)
+                    </div>
+                    <div class="col-md-6 mb-2">
+                        <span class="badge bg-secondary">2</span> Dati UMA (parco macchine, consumi gasolio)
+                    </div>
+                    <div class="col-md-6 mb-2">
+                        <span class="badge bg-secondary">3</span> Fatture Elettroniche XML SDI
+                    </div>
+                    <div class="col-md-6 mb-2">
+                        <span class="badge bg-secondary">4</span> Visure Catastali (particelle, redditi)
+                    </div>
+                    <div class="col-md-6 mb-2">
+                        <span class="badge bg-secondary">5</span> Visura Camerale (compagine, ATECO)
+                    </div>
+                    <div class="col-md-6 mb-2">
+                        <span class="badge bg-secondary">6</span> Centrale Rischi / CRIF (esposizioni)
+                    </div>
+                    <div class="col-md-6 mb-2">
+                        <span class="badge bg-secondary">7</span> Registro BDN Zootecnica (capi, UBA)
+                    </div>
+                    <div class="col-md-6 mb-2">
+                        <span class="badge bg-secondary">8</span> Dati Manodopera (Unilav, LUL, DMAG)
+                    </div>
+                </div>
+
+                <hr class="my-4">
+
+                <h6><i class="bi bi-arrow-right-circle"></i> Passo successivo:</h6>
+                <p class="text-muted">Dopo l'estrazione, completa i dati non strutturati nella <strong>Scheda 2 (OCR + LLM)</strong> e genera il <strong>Report di consulenza credito</strong>.</p>
+                <a href="{{ url_for('scheda2') }}" class="btn btn-outline-primary">Vai a Scheda 2</a>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

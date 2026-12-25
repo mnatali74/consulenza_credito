@@ -1,0 +1,73 @@
+{% extends 'base.html' %}
+
+{% block title %}Importa Visura - {{ azienda.denominazione or azienda.cuaa }}{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <h2><i class="bi bi-file-earmark-richtext"></i> Importa Visura Catastale</h2>
+    <a href="{{ url_for('azienda_dettaglio', azienda_id=azienda.id) }}" class="btn btn-outline-secondary">
+        <i class="bi bi-arrow-left"></i> Torna all'Azienda
+    </a>
+    <a href="{{ url_for('beni_immobiliari', azienda_id=azienda.id) }}" class="btn btn-outline-info">
+        <i class="bi bi-house"></i> Vedi Beni Immobiliari
+    </a>
+</div>
+
+<div class="row">
+    <div class="col-md-8">
+        <div class="card">
+            <div class="card-header">
+                <strong>Azienda:</strong> {{ azienda.denominazione or azienda.cuaa }}
+                {% if azienda.partita_iva %} (P.IVA: {{ azienda.partita_iva }}){% endif %}
+                {% if azienda.titolare_cf %} | CF: {{ azienda.titolare_cf }}{% endif %}
+            </div>
+            <div class="card-body">
+                <form method="POST" enctype="multipart/form-data">
+                    <div class="mb-3">
+                        <label for="file_visura" class="form-label">Seleziona file PDF Visura</label>
+                        <input type="file" class="form-control" id="file_visura" name="file_visura" accept=".pdf">
+                        <div class="form-text text-muted">
+                            Carica un file PDF di Visura Catastale/Camerale tramite browser.<br>
+                            <span class="text-warning"><i class="bi bi-exclamation-triangle"></i> Limite imposto dal server (nginx): file troppo grandi generano errore 413.</span><br>
+                            In alternativa usa il campo "Percorso file sul server" qui sotto.
+                        </div>
+                    </div>
+                    <div class="mb-3">
+                        <label for="file_path" class="form-label">Oppure: Percorso file sul server (bypassa nginx)</label>
+                        <input type="text" class="form-control" id="file_path" name="file_path"
+                               placeholder="es. static/uploads/visura_esempio.pdf">
+                        <div class="form-text">
+                            Se il file PDF è già presente nel filesystem del codespace (caricato via VS Code o terminale),
+                            inserisci qui il percorso completo. Questo metodo <strong>non passa attraverso HTTP</strong>
+                            e non è soggetto al limite di nginx.<br>
+                            <strong>Verifica:</strong> i beni immobili saranno importati solo se intestati al CF/P.IVA dell'azienda del fascicolo.
+                        </div>
+                    </div>
+                    <div class="alert alert-info">
+                        <i class="bi bi-info-circle"></i>
+                        <strong>Cosa viene estratto:</strong> soggetto visura, beni immobili (fabbricati e terreni),
+                        comune, foglio, particella, sub, categoria, classe, consistenza, rendita, indirizzo,
+                        diritto reale, quota di proprietà, intestatario e dati derivanti.
+                    </div>
+                    <button type="submit" class="btn btn-primary">
+                        <i class="bi bi-file-earmark-richtext"></i> Elabora Visura
+                    </button>
+                </form>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="card bg-light">
+            <div class="card-header"><i class="bi bi-house"></i> Informazioni</div>
+            <div class="card-body">
+                <ul class="list-unstyled">
+                    <li><i class="bi bi-check2 text-success"></i> Estrae dati soggetto (nome, CF, data nascita)</li>
+                    <li><i class="bi bi-check2 text-success"></i> Estrae immobili per comune e sezione catastale</li>
+                    <li><i class="bi bi-check2 text-success"></i> Filtra per CF/P.IVA dell'azienda</li>
+                    <li><i class="bi bi-check2 text-success"></i> Evita duplicati (comune + foglio + particella + sub)</li>
+                </ul>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

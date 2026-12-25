@@ -1,0 +1,139 @@
+{% extends 'base.html' %}
+
+{% block title %}Terreni per Protocollo - {{ azienda.denominazione or azienda.cuaa }}{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <h2><i class="bi bi-geo-alt"></i> Terreni Gestiti per Protocollo di Possesso</h2>
+    <div>
+        <a href="{{ url_for('azienda_dettaglio', azienda_id=azienda.id) }}" class="btn btn-outline-secondary"><i class="bi bi-arrow-left"></i> Torna all'Azienda</a>
+        <a href="{{ url_for('report', azienda_id=azienda.id) }}" class="btn btn-success"><i class="bi bi-file-earmark-pdf"></i> Report Completo</a>
+    </div>
+</div>
+
+<div class="card mb-4">
+    <div class="card-header bg-light">
+        <h5><i class="bi bi-houses"></i> Consistenza Terreni per Protocollo</h5>
+        <span class="badge bg-primary float-end">{{ particelle|length }} particelle totali</span>
+    </div>
+    <div class="card-body">
+        {% if per_protocollo %}
+        {% for proto in ordine %}
+        {% set righe = per_protocollo[proto] %}
+        {% set tot = totali_protocollo[proto] %}
+        <div class="mb-4 border rounded p-3 bg-light">
+            <div class="d-flex justify-content-between align-items-start mb-2">
+                <div>
+                    <h6><i class="bi bi-file-earmark-text"></i> Protocollo: {{ proto }}</h6>
+                    <p class="mb-0 small text-muted">
+                        <strong>Comune:</strong> {{ righe[0].comune or 'N/D' }} |
+                        <strong>Conduzione:</strong> {{ righe[0].forma_conduzione or 'N/D' }} |
+                        <strong>Proprietario:</strong> {{ tot.proprietario }} |
+                        <strong>Canone:</strong>
+                        <input type="text" id="canone-{{ proto|replace('/', '_') }}" 
+                               value="{{ tot.canone or '' }}" 
+                               placeholder="€ canone"
+                               class="form-control form-control-sm d-inline w-auto"
+                               style="display: inline-block; width: 120px;">
+                        <button type="button" class="btn btn-sm btn-primary ms-2" 
+                                onclick="salvaCanone('{{ proto|replace('/', '_') }}', {{ azienda.id }})">
+                            <i class="bi bi-save"></i> Salva
+                        </button>
+                        <span id="msg-canone-{{ proto|replace('/', '_') }}" class="ms-2 small"></span>
+                    </p>
+                </div>
+                <div class="text-end">
+                    <span class="badge bg-primary">{{ righe|length }} particella(e)</span><br>
+                    <span class="badge bg-success">{{ "%.2f"|format(tot.sup_totale) }} Ha totali</span>
+                </div>
+            </div>
+
+            <div class="table-responsive">
+                <table class="table table-sm table-bordered">
+                    <thead class="table-light">
+                        <tr>
+                            <th>Foglio</th>
+                            <th>Particella</th>
+                            <th>Sub</th>
+                            <th>Sup. Cat. (Ha,Aa,Ca)</th>
+                            <th>Sup. Ha</th>
+                            <th>Inizio Affitto</th>
+                            <th>Fine Affitto (Scadenza)</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for t in righe %}
+                        <tr>
+                            <td>{{ t.foglio or 'N/D' }}</td>
+                            <td><code>{{ t.particella or 'N/D' }}</code></td>
+                            <td>{{ t.sub or '-' }}</td>
+                            <td>{{ t.superficie_catastale or 'N/D' }}</td>
+                            <td>{{ "%.2f"|format(t.superficie_ha) if t.superficie_ha else 'N/D' }}</td>
+                            <td>{{ t.data_inizio or '-' }}</td>
+                            <td>{{ t.data_fine or '-' }}</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+        {% endfor %}
+        {% else %}
+        <p class="text-muted">Nessun terreno estratto per questa azienda.</p>
+        {% endif %}
+    </div>
+</div>
+
+{% block scripts %}
+<script>
+$(document).ready(function() {
+    $('table.table-bordered').each(function() {
+        if (!$.fn.DataTable.isDataTable(this)) {
+            $(this).DataTable({
+                language: { url: 'https://cdn.datatables.net/plug-ins/1.13.8/i18n/it-IT.json' },
+                pageLength: 10,
+                searching: false
+            });
+        }
+    });
+});
+
+function salvaCanone(protocollo, aziendaId) {
+    const input = document.getElementById('canone-' + protocollo);
+    const canone = input.value.trim();
+    const msg = document.getElementById('msg-canone-' + protocollo);
+    
+    msg.textContent = 'Salvataggio...';
+    msg.className = 'ms-2 small text-warning';
+    
+    fetch('/azienda/' + aziendaId + '/aggiorna-canone', {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({
+            protocollo: protocollo,
+            canone: canone
+        })
+    })
+    .then(response => response.json())
+    .then(data => {
+        if (data.success) {
+            msg.textContent = '✅ Salvato';
+            msg.className = 'ms-2 small text-success';
+            setTimeout(() => {
+                msg.textContent = '';
+            }, 3000);
+        } else {
+            msg.textContent = '❌ Errore: ' + (data.errore || 'sconosciuto');
+            msg.className = 'ms-2 small text-danger';
+        }
+    })
+    .catch(error => {
+        msg.textContent = '❌ Errore di rete';
+        msg.className = 'ms-2 small text-danger';
+    });
+}
+</script>
+{% endblock %}
+{% endblock %}

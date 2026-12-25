@@ -1,0 +1,90 @@
+{% extends 'base.html' %}
+
+{% block title %}Dettaglio Fattura {{ fattura.numero }}{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <h2><i class="bi bi-file-earmark-text"></i> Fattura {{ fattura.numero }}</h2>
+    <div>
+        <a href="{{ url_for('fatture_azienda', azienda_id=azienda.id) }}" class="btn btn-outline-secondary">
+            <i class="bi bi-arrow-left"></i> Torna alle Fatture
+        </a>
+        <a href="{{ url_for('azienda_dettaglio', azienda_id=azienda.id) }}" class="btn btn-outline-secondary">
+            <i class="bi bi-house"></i> Azienda
+        </a>
+    </div>
+</div>
+
+<div class="row mb-4">
+    <div class="col-md-6">
+        <div class="card">
+            <div class="card-header"><i class="bi bi-building"></i> Dati Documento</div>
+            <div class="card-body">
+                <table class="table table-borderless">
+                    <tr><th>Numero:</th><td>{{ fattura.numero }}</td></tr>
+                    <tr><th>Data:</th><td>{{ fattura.data }}</td></tr>
+                    <tr><th>Tipo documento:</th><td>{{ fattura.tipo_documento or 'N/D' }}</td></tr>
+                    <tr><th>Tipo:</th><td><span class="badge bg-{{ 'info' if fattura.tipo == 'ricevute' else 'success' }}">{{ fattura.tipo }}</span></td></tr>
+                    <tr><th>Importo totale:</th><td><strong>{{ "%.2f"|format(fattura.importo or 0) }} €</strong></td></tr>
+                    <tr><th>Condizioni pagamento:</th><td>{{ fattura.condizioni_pagamento or 'N/D' }}</td></tr>
+                    <tr><th>Modalità pagamento:</th><td>{{ fattura.modalita_pagamento or 'N/D' }}</td></tr>
+                </table>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-6">
+        <div class="card">
+            <div class="card-header"><i class="bi bi-person"></i> Controparte</div>
+            <div class="card-body">
+                <table class="table table-borderless">
+                    <tr><th>Denominazione:</th><td>{{ fattura.fornitore_cliente or 'N/D' }}</td></tr>
+                    <tr><th>Ruolo:</th><td>{{ 'Cessionario (acquirente)' if fattura.tipo == 'ricevute' else 'Cedente (venditore)' }}</td></tr>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="card">
+    <div class="card-header"><i class="bi bi-list"></i> Righe Fattura ({{ righe|length }})</div>
+    <div class="card-body">
+        {% if righe %}
+        <div class="table-responsive">
+            <table class="table table-striped table-hover">
+                <thead>
+                    <tr>
+                        <th>Linea</th>
+                        <th>Descrizione</th>
+                        <th>Q.tà</th>
+                        <th>U.M.</th>
+                        <th>Prezzo Unit.</th>
+                        <th>Prezzo Tot.</th>
+                        <th>IVA %</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for r in righe %}
+                    <tr>
+                        <td>{{ r.numero_linea }}</td>
+                        <td>{{ r.descrizione }}</td>
+                        <td>{{ "%.2f"|format(r.quantita or 0) }}</td>
+                        <td>{{ r.unita_misura or '-' }}</td>
+                        <td>{{ "%.2f"|format(r.prezzo_unitario or 0) }}</td>
+                        <td>{{ "%.2f"|format(r.prezzo_totale or 0) }}</td>
+                        <td>{{ "%.2f"|format(r.aliquota_iva or 0) }}</td>
+                    </tr>
+                    {% endfor %}
+                    <tr class="table-active fw-bold">
+                        <td colspan="5" class="text-end">Totale:</td>
+                        <td>{{ "%.2f"|format(fattura.importo or 0) }}</td>
+                        <td></td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+        {% else %}
+        <p class="text-muted">Nessuna riga di dettaglio disponibile.</p>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}

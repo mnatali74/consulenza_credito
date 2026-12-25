@@ -1,0 +1,116 @@
+{% extends 'base.html' %}
+
+{% block title %}Modifica Macchina - {{ macchina.modello or 'N/D' }}{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+    <div class="col-md-8">
+        <div class="d-flex justify-content-between align-items-center mb-4">
+            <h2><i class="bi bi-pencil-square"></i> Modifica Macchina</h2>
+            <a href="{{ url_for('attrezzature', azienda_id=azienda.id) }}" class="btn btn-outline-secondary"><i class="bi bi-arrow-left"></i> Torna alle Attrezzature</a>
+        </div>
+
+        <div class="card shadow">
+            <div class="card-header bg-light"><h5>Dati Macchina</h5></div>
+            <div class="card-body">
+                <form method="POST">
+                    <div class="row mb-3">
+                        <div class="col-md-6">
+                            <label class="form-label">Modello</label>
+                            <input type="text" class="form-control" name="modello" value="{{ macchina.modello or '' }}" required>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label">Marca</label>
+                            <input type="text" class="form-control" name="marca" value="{{ macchina.marca or '' }}">
+                        </div>
+                    </div>
+                    <div class="row mb-3">
+                        <div class="col-md-6">
+                            <label class="form-label">Tipologia</label>
+                            <input type="text" class="form-control" name="tipologia" value="{{ macchina.tipologia or '' }}">
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label">Targa</label>
+                            <input type="text" class="form-control" name="targa" value="{{ macchina.targa or '' }}">
+                        </div>
+                    </div>
+                    <div class="row mb-3">
+                        <div class="col-md-4">
+                            <label class="form-label">Matricola</label>
+                            <input type="text" class="form-control" name="matricola" value="{{ macchina.matricola or '' }}">
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label">Telaio</label>
+                            <input type="text" class="form-control" name="telaio" value="{{ macchina.telaio or '' }}">
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label">Trazione</label>
+                            <input type="text" class="form-control" name="trazione" value="{{ macchina.trazione or '' }}">
+                        </div>
+                    <div class="row mb-3">
+                        <div class="col-md-4">
+                            <label class="form-label">Peso/Tara</label>
+                            <input type="text" class="form-control" name="peso_tara" value="{{ macchina.peso_tara or '' }}">
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label">Potenza kW</label>
+                            <input type="number" class="form-control" name="potenza_kw" step="0.01" value="{{ macchina.potenza_kw or '' }}">
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label">Potenza CV</label>
+                            <input type="number" class="form-control" name="potenza_cv" step="0.01" value="{{ macchina.potenza_cv or '' }}">
+                        </div>
+                    </div>
+                    <div class="row mb-3">
+                        <div class="col-md-4">
+                            <label class="form-label">Consumi Gasolio L/h</label>
+                            <input type="number" class="form-control" name="consumi_gasolio_l" step="0.01" value="{{ macchina.consumi_gasolio_l or '' }}">
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label">Tipo Carburante</label>
+                            <input type="text" class="form-control" name="tipo_carburante" value="{{ macchina.tipo_carburante or '' }}">
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label">Anno</label>
+                            <input type="number" class="form-control" name="anno" value="{{ macchina.anno or '' }}">
+                        </div>
+                    </div>
+                    <div class="row mb-3">
+                        <div class="col-md-4">
+                            <label class="form-label">Data Carico</label>
+                            <input type="text" class="form-control" name="data_carico" value="{{ macchina.data_carico or '' }}">
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label">Tipo Uso</label>
+                            <input type="text" class="form-control" name="tipo_uso" value="{{ macchina.tipo_uso or '' }}">
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label">Tipo Possesso</label>
+                            <input type="text" class="form-control" name="tipo_possesso" value="{{ macchina.tipo_possesso or '' }}">
+                        </div>
+                    </div>
+                    <div class="row mb-3">
+                        <div class="col-md-4">
+                            <label class="form-label">In Uso Ditta Proprietaria</label>
+                            <input type="text" class="form-control" name="in_uso_ditta_proprietaria" value="{{ macchina.in_uso_ditta_proprietaria or '' }}">
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label">Scadenza Contratto</label>
+                            <input type="text" class="form-control" name="scadenza_contratto" value="{{ macchina.scadenza_contratto or '' }}">
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label">Valore</label>
+                            <input type="text" class="form-control" name="valore" value="{{ macchina.valore or '' }}">
+                        </div>
+                    </div>
+
+                    <div class="d-flex gap-2 mt-4">
+                        <button type="submit" class="btn btn-primary"><i class="bi bi-save"></i> Salva Modifiche</button>
+                        <a href="{{ url_for('attrezzature', azienda_id=azienda.id) }}" class="btn btn-outline-secondary">Annulla</a>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

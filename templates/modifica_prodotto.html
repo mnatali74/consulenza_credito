@@ -1,0 +1,61 @@
+{% extends 'base.html' %}
+
+{% block title %}Modifica Prodotto - {{ prodotto.descrizione }}{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <h2><i class="bi bi-pencil-square"></i> Modifica Prodotto</h2>
+    <a href="{{ url_for('prodotti_azienda', azienda_id=azienda.id) }}" class="btn btn-outline-secondary">
+        <i class="bi bi-arrow-left"></i> Torna ai Prodotti
+    </a>
+</div>
+
+<div class="card">
+    <div class="card-header"><strong>{{ prodotto.descrizione }}</strong></div>
+    <div class="card-body">
+        <form method="POST">
+            <div class="row">
+                <div class="col-md-4 mb-3">
+                    <label for="codice" class="form-label">Codice prodotto</label>
+                    <input type="text" class="form-control" id="codice" name="codice" value="{{ prodotto.codice or '' }}">
+                </div>
+                <div class="col-md-8 mb-3">
+                    <label for="descrizione" class="form-label">Descrizione</label>
+                    <input type="text" class="form-control" id="descrizione" name="descrizione" value="{{ prodotto.descrizione }}" required>
+                </div>
+            </div>
+            <div class="row">
+                <div class="col-md-6 mb-3">
+                    <label for="categoria_id" class="form-label">Categoria</label>
+                    <select class="form-select" id="categoria_id" name="categoria_id">
+                        <option value="">Nessuna categoria</option>
+                        {% for c in categorie %}
+                        <option value="{{ c.id }}" {% if prodotto.categoria_id == c.id %}selected{% endif %}>{{ c.nome }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="col-md-6 mb-3">
+                    <label for="categoria_llm" class="form-label">Categoria suggerita LLM</label>
+                    <input type="text" class="form-control" id="categoria_llm" name="categoria_llm" value="{{ prodotto.categoria_llm or '' }}">
+                    <div class="form-text">Categoria assegnata automaticamente dall'IA</div>
+                </div>
+                <div class="col-md-6 mb-3">
+                    <label for="sottocategoria_altro" class="form-label">Sottocategoria (se categoria è "Altro")</label>
+                    <input type="text" class="form-control" id="sottocategoria_altro" name="sottocategoria_altro" value="{{ prodotto.sottocategoria_altro or '' }}" placeholder="es. Consulenza informatica, Spese bancarie">
+                    <div class="form-text">Sottocategoria specifica quando la categoria è "Altro"</div>
+                </div>
+            </div>
+            <div class="mb-3">
+                <label for="nota" class="form-label">Note</label>
+                <textarea class="form-control" id="nota" name="nota" rows="3">{{ prodotto.nota or '' }}</textarea>
+            </div>
+            <button type="submit" class="btn btn-primary">
+                <i class="bi bi-save"></i> Salva Modifiche
+            </button>
+            <a href="{{ url_for('prodotti_azienda', azienda_id=azienda.id) }}" class="btn btn-outline-secondary ms-2">
+                Annulla
+            </a>
+        </form>
+    </div>
+</div>
+{% endblock %}

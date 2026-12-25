@@ -1,0 +1,446 @@
+# @title
+import json
+import os
+import re
+import gradio as gr
+import pandas as pd
+import pdfplumber
+
+HEADER_PIANO = "PIANO DI COLTIVAZIONE - PARTICELLE CATASTALI"
+HEADER_ZOOTECNICA = "COMPOSIZIONE ZOOTECNICA"
+
+# ==============================================================================
+# 1. FUNZIONI DI ESTRAZIONE E PARSING PDF (Backend)
+# ==============================================================================
+
+def pulisci_stringa(txt):
+    if not txt:
+        return ""
+    txt = txt.replace("\n", " ")
+    txt = re.sub(r"\s+", " ", txt).strip()
+    return txt
+
+def converti_superficie(sup_str):
+    """Converte 'Ha,aa,ca' (es. '01,23,45') in Ettari e Are decimali."""
+    if not sup_str or sup_str == "N/D":
+        return 0.0, 0.0, "N/D"
+
+    parti = sup_str.split(",")
+    if len(parti) == 3 and all(p.isdigit() for p in parti):
+        ha = int(parti[0])
+        aa = int(parti[1])
+        ca = int(parti[2])
+
+        ettari_decimali = ha + (aa / 100.0) + (ca / 10000.0)
+        are_decimali = (ha * 100.0) + aa + (ca / 100.0)
+
+        return round(ettari_decimali, 4), round(are_decimali, 2), sup_str
+
+    return 0.0, 0.0, sup_str
+
+def estrai_anagrafica(pdf):
+    """Estrae i dati anagrafici dalla prima pagina del PDF."""
+    pag1 = pdf.pages[0]
+    testo = pag1.extract_text() or ""
+
+    def trova_campo(pattern, default="N/D"):
+        match = re.search(pattern, testo, re.IGNORECASE)
+        return match.group(1).strip() if match else default
+
+    return {
+        "cuaa": trova_campo(r"CUAA\s*:\s*([A-Z0-9]+)"),
+        "partita_iva": trova_campo(r"Partita IVA\s*:\s*(\d+)"),
+        "denominazione": trova_campo(r"Denominazione\s*:\s*(.*?)(?=\n|Forma giuridica)"),
+        "forma_giuridica": trova_campo(r"Forma giuridica\s*:\s*(.*?)(?=\n|Titolare)"),
+        "titolare": trova_campo(r"Titolare o Rappresentante legale\s*:\s*(.*?)(?=\n|Data di nascita)"),
+        "data_nascita": trova_campo(r"Data di nascita\s*:\s*([\d/]+)"),
+        "comune_nascita": trova_campo(r"Comune di nascita\s*:\s*(.*?)(?=\s+Prov\s*:)"),
+        "provincia_nascita": trova_campo(r"Prov\s*:\s*([A-Z]{2})"),
+        "indirizzo": trova_campo(r"Indirizzo\s*:\s*(.*?)(?=\n|PEC|Mail|Telefono)"),
+        "pec": trova_campo(r"PEC\s*:\s*([\w\.\-]+@[\w\.\-]+)"),
+        "mail": trova_campo(r"Mail\s*:\s*([\w\.\-]+@[\w\.\-]+)"),
+        "telefono": trova_campo(r"Telefono\s*:\s*([\d\s]+)"),
+        "ateco": trova_campo(r"Attività\s*\(codici ATECO\)\s*:\s*(.*?)(?=\n|RECAPITO|Denominazione)"),
+        "numero_rea": trova_campo(r"Numero REA\s*(.*?)(?=\n|Attività)"),
+        "data_iscrizione_ri": trova_campo(r"Data iscrizione registro\s*:\s*([\d/]+)")
+    }
+
+def estrai_zootecnia(pdf):
+    """Estrae i dati dalla sezione COMPOSIZIONE ZOOTECNICA."""
+    dataset_zootecnia = []
+
+    for num_pag, pagina in enumerate(pdf.pages, 1):
+        testo = pagina.extract_text() or ""
+        if HEADER_ZOOTECNICA in testo.upper():
+            tables = pagina.extract_tables()
+            for table in tables:
+                for row in table:
+                    # Filtra righe dell'intestazione della tabella zootecnica
+                    row_clean = [pulisci_stringa(cell) for cell in row if cell]
+                    if row_clean and not any("Codice" in cell for cell in row_clean):
+                        if len(row) >= 8:
+                            dataset_zootecnia.append({
+                                "codice_allevamento": pulisci_stringa(row[0]),
+                                "indirizzo": pulisci_stringa(row[1]),
+                                "specie_allevata": pulisci_stringa(row[2]),
+                                "modalita_allevamento": pulisci_stringa(row[3]) if len(row) > 3 else "N/D",
+                                "tipo_produzione": pulisci_stringa(row[4]) if len(row) > 4 else "N/D",
+                                "auto_latte": pulisci_stringa(row[5]) if len(row) > 5 else "N/D",
+                                "tipo_allevamento": pulisci_stringa(row[6]) if len(row) > 6 else "N/D",
+                                "data_inizio": pulisci_stringa(row[7]) if len(row) > 7 else "N/D",
+                                "proprietario_detentore": pulisci_stringa(row[8]) if len(row) > 8 else "N/D",
+                                "data_aggi_bdn": pulisci_stringa(row[9]) if len(row) > 9 else "N/D",
+                                "dettaglio_capi": pulisci_stringa(row[10]) if len(row) > 10 else "N/D"
+                            })
+    return dataset_zootecnia
+
+def mappatura_gerarchica_1to1(cod_uso_list, desc_uso_list):
+    parti_desc = []
+    for d in desc_uso_list:
+        sub = [p.strip() for p in d.split(" - ") if p.strip()]
+        parti_desc.extend(sub)
+
+    codici = cod_uso_list if cod_uso_list else []
+
+    return {
+        "cod_occupazione": codici[0] if len(codici) > 0 else "N/D",
+        "occupazione_suolo": parti_desc[0] if len(parti_desc) > 0 else "N/D",
+        "cod_destinazione": codici[1] if len(codici) > 1 else "N/D",
+        "destinazione_uso": parti_desc[1] if len(parti_desc) > 1 else "N/D",
+        "cod_uso": codici[2] if len(codici) > 2 else "N/D",
+        "uso": parti_desc[2] if len(parti_desc) > 2 else "N/D",
+        "cod_qualita": codici[3] if len(codici) > 3 else "N/D",
+        "qualita": parti_desc[3] if len(parti_desc) > 3 else "N/D",
+        "cod_varieta": codici[4] if len(codici) > 4 else "N/D",
+        "varieta": parti_desc[4] if len(parti_desc) > 4 else "N/D"
+    }
+
+def elabora_pdf_fascicolo(file_path, progress=gr.Progress()):
+    if not file_path:
+        return None, "Seleziona un file PDF valido."
+
+    dataset_particelle = []
+    riga_idx = 1
+    in_piano_coltivazione = False  # FLAG PER EVITARE RIGHE DELLE TABELLE PRECEDENTI
+
+    try:
+        with pdfplumber.open(file_path) as pdf:
+            total_pages = len(pdf.pages)
+            progress(0, desc="Estraendo Anagrafica e Zootecnia...")
+            anagrafica_data = estrai_anagrafica(pdf)
+            zootecnia_data = estrai_zootecnia(pdf)
+
+            for num_pag, pagina in enumerate(pdf.pages, 1):
+                progress(num_pag / total_pages, desc=f"Parsing Pagina {num_pag}/{total_pages}...")
+
+                testo_pagina = pagina.extract_text() or ""
+
+                # Vengono ignorate tutte le righe x) finché non si incontra la sezione PIANO DI COLTIVAZIONE
+                if HEADER_PIANO in testo_pagina.upper():
+                    in_piano_coltivazione = True
+
+                if not in_piano_coltivazione:
+                    continue
+
+                words_all = pagina.extract_words()
+
+                # Cerca l'intestazione nella pagina per impostare il limite top
+                parole_header = [w for w in words_all if w["text"].upper() in ["PIANO", "COLTIVAZIONE", "PARTICELLE", "CATASTALI"]]
+                y_limite_superiore = max(w["bottom"] for w in parole_header) + 2 if parole_header else 0
+
+                # Estrazione progressivi 1), 2) solo sotto l'intestazione
+                progressivi = sorted([
+                    w for w in words_all
+                    if w["x0"] < 60
+                    and w["top"] >= y_limite_superiore
+                    and re.match(r"^\d+\)$", w["text"].strip())
+                ], key=lambda x: x["top"])
+
+                if not progressivi:
+                    continue
+
+                linee = [l["top"] for l in pagina.lines if abs(l["top"] - l["bottom"]) < 2]
+                if not linee:
+                    linee = [e["top"] for e in pagina.edges if abs(e["top"] - e["bottom"]) < 2]
+                linee = sorted(list(set(linee)))
+
+                y_limite_inferiore = max(linee) if (linee and max(linee) > y_limite_superiore) else pagina.height - 20
+
+                for prog in progressivi:
+                    t_prog = prog["text"].strip()
+                    y_prog = prog["top"]
+
+                    if y_prog > y_limite_inferiore:
+                        continue
+
+                    l_sopra = [l for l in linee if l < y_prog]
+                    y_top = max(l_sopra) if l_sopra else y_limite_superiore
+
+                    l_sotto = [l for l in linee if l > y_prog]
+                    y_bottom = min(l_sotto) if l_sotto else y_limite_inferiore
+
+                    crop_part = pagina.crop((180, y_top, 215, y_bottom))
+                    part_txt = pulisci_stringa(crop_part.extract_text() or "")
+                    words_part = re.findall(r"\b\d{5}\b", part_txt)
+
+                    crop_sup = pagina.crop((500, y_top, 600, y_bottom))
+                    sup_txt = pulisci_stringa(crop_sup.extract_text() or "")
+                    words_sup = re.findall(r"\b\d{2},\d{2},\d{2}\b", sup_txt)
+
+                    # Tassativo: la riga DEVE contenere particella (5 cifre) e superficie valida
+                    if not words_part or not words_sup:
+                        continue
+
+                    particella = words_part[0]
+                    raw_sup = words_sup[0]
+
+                    crop_comune = pagina.crop((30, y_top, 180, y_bottom))
+                    comune_txt = pulisci_stringa(crop_comune.extract_text() or "")
+                    comune = " ".join([w for w in comune_txt.split() if w.isalpha()])
+
+                    crop_foglio = pagina.crop((215, y_top, 232, y_bottom))
+                    foglio_txt = pulisci_stringa(crop_foglio.extract_text() or "")
+                    words_foglio = [w for w in foglio_txt.split() if w.isdigit() and w != "000"]
+                    foglio = words_foglio[0] if words_foglio else "N/D"
+
+                    sup_ha, sup_aa, sup_catastale = converti_superficie(raw_sup)
+
+                    words_uso = [w for w in words_all if 232 <= w["x0"] < 500 and y_top - 2 <= w["top"] and w["bottom"] <= y_bottom + 2]
+                    words_uguale = sorted([w for w in words_uso if w["text"].strip() == "="], key=lambda w: w["top"])
+
+                    cod_uso_list, desc_uso_list = [], []
+                    for u_obj in words_uguale:
+                        y_uguale = u_obj["top"]
+                        words_cod = [w for w in words_uso if w["x0"] < u_obj["x0"] and abs(w["top"] - y_uguale) <= 5 and w["text"].strip().isdigit() and w["text"].strip() != "000"]
+                        if words_cod:
+                            cod_uso_list.append(words_cod[-1]["text"].strip())
+
+                        crop_desc = pagina.crop((u_obj["x1"] + 2, y_uguale - 4, 500, y_uguale + 8))
+                        desc_linea = pulisci_stringa(crop_desc.extract_text() or "")
+                        if desc_linea:
+                            desc_uso_list.append(desc_linea)
+
+                    dataset_particelle.append({
+                        "id": riga_idx,
+                        "pagina": num_pag,
+                        "progressivo": t_prog,
+                        "comune": comune,
+                        "foglio": foglio,
+                        "particella": particella,
+                        "superficie_catastale": sup_catastale,
+                        "superficie_ha": sup_ha,
+                        "superficie_aa": sup_aa,
+                        "dettaglio_uso": mappatura_gerarchica_1to1(cod_uso_list, desc_uso_list)
+                    })
+                    riga_idx += 1
+
+        risultato_completo = {
+            "anagrafica": anagrafica_data,
+            "zootecnia": zootecnia_data,
+            "particelle": dataset_particelle
+        }
+
+        with open("fascicolo_aziendale.json", "w", encoding="utf-8") as f:
+            json.dump(risultato_completo, f, ensure_ascii=False, indent=2)
+
+        return risultato_completo, f"✅ Parsing completato! Estratte {len(dataset_particelle)} particelle e {len(zootecnia_data)} allevamenti."
+
+    except Exception as e:
+        return None, f"❌ Errore durante l'elaborazione: {str(e)}"
+
+# ==============================================================================
+# 2. FUNZIONI FORMATTAZIONE E GUI GRADIO
+# ==============================================================================
+
+def aggiorna_interfaccia_dati(fascicolo_json):
+    empty_df = pd.DataFrame()
+    if not fascicolo_json:
+        return [
+            "", "", "", "", "", "", "", "", "", "", "", "",
+            empty_df, empty_df,
+            gr.update(choices=["Tutti"], value="Tutti"),
+            gr.update(choices=["Tutte"], value="Tutte"),
+            empty_df
+        ]
+
+    anag = fascicolo_json.get("anagrafica", {})
+    zoot = fascicolo_json.get("zootecnia", [])
+    particelle = fascicolo_json.get("particelle", [])
+
+    # 1. Consistenza Zootecnica Table
+    df_zoot = pd.DataFrame(zoot) if zoot else pd.DataFrame(columns=[
+        "codice_allevamento", "indirizzo", "specie_allevata", "modalita_allevamento",
+        "tipo_produzione", "auto_latte", "tipo_allevamento", "dettaglio_capi"
+    ])
+
+    # 2. Consistenza Territoriale Table
+    df_p = pd.DataFrame(particelle) if particelle else pd.DataFrame()
+    if not df_p.empty:
+        df_uniche = df_p.groupby(["comune", "foglio", "particella", "superficie_catastale", "superficie_ha", "superficie_aa"]).size().reset_index(name="num_dichiarazioni")
+        df_uniche.rename(columns={
+            "comune": "Comune",
+            "foglio": "Foglio",
+            "particella": "Particella",
+            "superficie_catastale": "Superficie (ha,aa,ca)",
+            "superficie_ha": "Superficie (ha)",
+            "superficie_aa": "Superficie (aa)",
+            "num_dichiarazioni": "N° Utilizzi"
+        }, inplace=True)
+    else:
+        df_uniche = pd.DataFrame()
+
+    comuni_opts = ["Tutti"] + sorted(list(set(p["comune"] for p in particelle if p.get("comune"))))
+    occ_opts = ["Tutte"] + sorted(list(set(p["dettaglio_uso"]["occupazione_suolo"] for p in particelle if p.get("dettaglio_uso"))))
+
+    df_appezzamenti = filtra_appezzamenti(fascicolo_json, "Tutti", "Tutte")
+
+    return [
+        anag.get("cuaa", ""),
+        anag.get("partita_iva", ""),
+        anag.get("forma_giuridica", ""),
+        anag.get("denominazione", ""),
+        anag.get("titolare", ""),
+        anag.get("data_nascita", ""),
+        f"{anag.get('comune_nascita', '')} ({anag.get('provincia_nascita', '')})",
+        anag.get("indirizzo", ""),
+        anag.get("telefono", ""),
+        anag.get("pec", ""),
+        anag.get("mail", ""),
+        anag.get("ateco", ""),
+        df_zoot,
+        df_uniche,
+        gr.update(choices=comuni_opts, value="Tutti"),
+        gr.update(choices=occ_opts, value="Tutte"),
+        df_appezzamenti
+    ]
+
+def filtra_appezzamenti(fascicolo_json, comune_filtro, occupazione_filtro):
+    if not fascicolo_json or "particelle" not in fascicolo_json:
+        return pd.DataFrame()
+
+    rows = []
+    for p in fascicolo_json["particelle"]:
+        u = p["dettaglio_uso"]
+        rows.append({
+            "ID": p["id"],
+            "Comune": p["comune"],
+            "Foglio": p["foglio"],
+            "Particella": p["particella"],
+            "Sup. Catastale": p["superficie_catastale"],
+            "Sup. (ha)": p["superficie_ha"],
+            "Sup. (aa)": p["superficie_aa"],
+            "Cod. Occ.": u["cod_occupazione"],
+            "Occupazione Suolo": u["occupazione_suolo"],
+            "Cod. Dest.": u["cod_destinazione"],
+            "Destinazione d'Uso": u["destinazione_uso"],
+            "Cod. Uso": u["cod_uso"],
+            "Uso Operativo": u["uso"],
+            "Qualità": u["qualita"],
+            "Varietà": u["varieta"]
+        })
+
+    df = pd.DataFrame(rows)
+    if comune_filtro and comune_filtro != "Tutti":
+        df = df[df["Comune"] == comune_filtro]
+    if occupazione_filtro and occupazione_filtro != "Tutte":
+        df = df[df["Occupazione Suolo"] == occupazione_filtro]
+    return df
+
+# ==============================================================================
+# 3. INTERFACCIA UTENTE GRADIO (4 SCHEDE)
+# ==============================================================================
+
+with gr.Blocks(title="Fascicolo Aziendale Digital", theme=gr.themes.Soft()) as demo:
+    stato_fascicolo = gr.State(None)
+
+    gr.Markdown("# 🚜 Digitalizzatore Fascicolo Aziendale (AGEA)")
+
+    with gr.Accordion("📂 Procedura Caricamento Fascicolo PDF", open=True):
+        with gr.Row():
+            file_input = gr.File(label="Carica il PDF Fascicolo Aziendale", file_types=[".pdf"])
+            with gr.Column():
+                btn_processa = gr.Button("⚡ Avvia Parsing Documento Completo", variant="primary")
+                output_status = gr.Textbox(label="Stato Elaborazione", interactive=False)
+
+    gr.Markdown("---")
+
+    with gr.Tabs():
+        # TAB 1: ANAGRAFICA
+        with gr.TabItem("📋 Dati Anagrafici"):
+            gr.Markdown("### Dati Generali e Identificativi Azienda")
+            with gr.Row():
+                txt_cuaa = gr.Textbox(label="CUAA / Codice Fiscale", interactive=False)
+                txt_piva = gr.Textbox(label="Partita IVA", interactive=False)
+                txt_forma = gr.Textbox(label="Forma Giuridica", interactive=False)
+
+            with gr.Row():
+                txt_denom = gr.Textbox(label="Denominazione Azienda", interactive=False, scale=2)
+                txt_titolare = gr.Textbox(label="Titolare / Rappresentante Legale", interactive=False, scale=2)
+
+            with gr.Row():
+                txt_nascita_data = gr.Textbox(label="Data di Nascita", interactive=False)
+                txt_nascita_luogo = gr.Textbox(label="Comune di Nascita (Prov)", interactive=False)
+
+            gr.Markdown("### Sede Legale e Recapiti")
+            with gr.Row():
+                txt_indirizzo = gr.Textbox(label="Indirizzo Sede", interactive=False, scale=3)
+                txt_telefono = gr.Textbox(label="Telefono", interactive=False, scale=1)
+
+            with gr.Row():
+                txt_pec = gr.Textbox(label="PEC", interactive=False)
+                txt_email = gr.Textbox(label="Email", interactive=False)
+
+            gr.Markdown("### Informazioni Registro Imprese & ATECO")
+            with gr.Row():
+                txt_ateco = gr.Textbox(label="Attività (Codice e Descrizione ATECO)", interactive=False, scale=3)
+
+        # TAB 2: CONSISTENZA ZOOTECNICA
+        with gr.TabItem("🐄 Consistenza Zootecnica"):
+            gr.Markdown("### Dettaglio Allevamenti e Consistenza Capi (BDN)")
+            tabla_zootecnia = gr.Dataframe(interactive=False, type="pandas", wrap=True)
+
+        # TAB 3: CONSISTENZA TERRITORIALE
+        with gr.TabItem("📍 Consistenza Territoriale"):
+            gr.Markdown("### Elenco Particelle Uniche Filtrate")
+            tabla_consistenza = gr.Dataframe(interactive=False, type="pandas", wrap=True)
+
+        # TAB 4: APPEZZAMENTI E UTILIZZI
+        with gr.TabItem("🌾 Appezzamenti & Utilizzi"):
+            gr.Markdown("### Raggruppamento e Dettaglio Colturali AGEA per Particella")
+
+            with gr.Row():
+                dd_comune = gr.Dropdown(choices=["Tutti"], value="Tutti", label="Filtra per Comune")
+                dd_occ = gr.Dropdown(choices=["Tutte"], value="Tutte", label="Filtra per Occupazione Suolo")
+
+            tabla_dettaglio = gr.Dataframe(interactive=False, type="pandas", wrap=True)
+
+            dd_comune.change(
+                fn=filtra_appezzamenti,
+                inputs=[stato_fascicolo, dd_comune, dd_occ],
+                outputs=tabla_dettaglio
+            )
+            dd_occ.change(
+                fn=filtra_appezzamenti,
+                inputs=[stato_fascicolo, dd_comune, dd_occ],
+                outputs=tabla_dettaglio
+            )
+
+    # EVENTI DI AGGIORNAMENTO
+    btn_processa.click(
+        fn=elabora_pdf_fascicolo,
+        inputs=[file_input],
+        outputs=[stato_fascicolo, output_status]
+    ).then(
+        fn=aggiorna_interfaccia_dati,
+        inputs=[stato_fascicolo],
+        outputs=[
+            txt_cuaa, txt_piva, txt_forma, txt_denom, txt_titolare,
+            txt_nascita_data, txt_nascita_luogo, txt_indirizzo, txt_telefono,
+            txt_pec, txt_email, txt_ateco,
+            tabla_zootecnia, tabla_consistenza,
+            dd_comune, dd_occ, tabla_dettaglio
+        ]
+    )
+
+if __name__ == "__main__":
+    demo.launch()

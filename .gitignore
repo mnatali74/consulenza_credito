@@ -1,0 +1,32 @@
+# Database
+instance/*.db
+instance/*.sqlite
+instance/*.sqlite3
+database.db
+
+# File caricati
+static/uploads/*.pdf
+static/uploads/*.zip
+static/uploads/*
+
+# Environment
+.env
+.env.local
+
+# Python
+__pycache__/
+*.py[cod]
+*.pyc
+*.egg-info/
+.venv/
+venv/
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# OS
+.DS_Store
+Thumbs.db

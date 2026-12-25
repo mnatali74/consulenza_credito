@@ -1,0 +1,92 @@
+{% extends 'base.html' %}
+
+{% block title %}Importa Registro BDN - {{ azienda.denominazione or azienda.cuaa }}{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <h2><i class="bi bi-cow"></i> Importa Registro BDN Zootecnica</h2>
+    <a href="{{ url_for('azienda_dettaglio', azienda_id=azienda.id) }}" class="btn btn-outline-secondary">
+        <i class="bi bi-arrow-left"></i> Torna all'Azienda
+    </a>
+</div>
+
+<div class="row">
+    <div class="col-md-8">
+        <div class="card">
+            <div class="card-header">
+                <strong>Azienda:</strong> {{ azienda.denominazione or azienda.cuaa }}
+                {% if azienda.partita_iva %} (P.IVA: {{ azienda.partita_iva }}){% endif %}
+                {% if azienda.titolare_cf %} | CF: {{ azienda.titolare_cf }}{% endif %}
+            </div>
+            <div class="card-body">
+                <form method="POST" enctype="multipart/form-data">
+                    <div class="mb-3">
+                        <label for="tipo_registro" class="form-label">Tipo di Registro</label>
+                        <select class="form-select" id="tipo_registro" name="tipo_registro">
+                            <option value="ovini" {% if request.form.get('tipo_registro') == 'ovini' %}selected{% endif %}>Ovini / Caprini (Ovicaprini)</option>
+                            <option value="suini" {% if request.form.get('tipo_registro') == 'suini' %}selected{% endif %}>Suini</option>
+                        </select>
+                        <div class="form-text">
+                            Seleziona il tipo di registro BDN da importare. Il sistema estrarrà i capi singoli
+                            con relativi dati di nascita, ingresso, uscita, sesso, razza e calcolerà la fascia di età.
+                        </div>
+                    </div>
+                    <div class="mb-3">
+                        <label for="file_registro" class="form-label">Seleziona file PDF Registro BDN</label>
+                        <input type="file" class="form-control" id="file_registro" name="file_registro" accept=".pdf">
+                        <div class="form-text text-muted">
+                            Carica un file PDF tramite browser.<br>
+                            <span class="text-warning"><i class="bi bi-exclamation-triangle"></i> Limite imposto dal server (nginx): file troppo grandi generano errore 413.</span><br>
+                            In alternativa usa il campo "Percorso file sul server" qui sotto.
+                        </div>
+                    </div>
+                    <div class="mb-3">
+                        <label for="file_path" class="form-label">Oppure: Percorso file sul server (bypassa nginx)</label>
+                        <input type="text" class="form-control" id="file_path" name="file_path"
+                               placeholder="es. static/uploads/registro_bdn_esempio.pdf">
+                        <div class="form-text">
+                            Se il file PDF è già presente nel filesystem del codespace, inserisci il percorso completo.
+                            <strong>Verifica:</strong> i capi saranno importati solo se il CUAA/CF del documento
+                            corrisponde a quello dell'azienda.
+                        </div>
+                    </div>
+                    <div class="alert alert-info">
+                        <i class="bi bi-info-circle"></i>
+                        <strong>Cosa viene estratto:</strong>
+                        <ul class="mt-2 mb-0">
+                            <li>Anagrafica azienda (codice identificazione, CF, detentore, proprietario, indirizzo, specie)</li>
+                            <li>Riepilogo capi per anno (numero ovini, caprini, totale)</li>
+                            <li>Dettaglio capi singoli (codice auricolare, data nascita, sesso, razza, ingresso, uscita, destinazione)</li>
+                            <li>Fascia di età calcolata automaticamente per specie</li>
+                            <li>Verifica corrispondenza CUAA/CF con l'azienda selezionata</li>
+                        </ul>
+                    </div>
+                    <button type="submit" class="btn btn-primary">
+                        <i class="bi bi-file-earmark-richtext"></i> Elabora Registro BDN
+                    </button>
+                </form>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="card bg-light">
+            <div class="card-header"><i class="bi bi-info-circle"></i> Informazioni</div>
+            <div class="card-body">
+                <ul class="list-unstyled">
+                    <li><i class="bi bi-check2 text-success"></i> Estrae dati anagrafici azienda dal registro</li>
+                    <li><i class="bi bi-check2 text-success"></i> Estrae capi identificati singolarmente</li>
+                    <li><i class="bi bi-check2 text-success"></i> Calcola fascia età per specie (Ovini/Caprini/Suini)</li>
+                    <li><i class="bi bi-check2 text-success"></i> Verifica corrispondenza CUAA/CF azienda</li>
+                    <li><i class="bi bi-check2 text-success"></i> Evita duplicati (codice identificazione)</li>
+                </ul>
+                <hr>
+                <h6>Fasce di età calcolate:</h6>
+                <ul class="small">
+                    <li><strong>Ovini/Caprini:</strong> Agnello (0-6 mesi), Agnellone (6-12 mesi), Adulto (1-4 anni), Anziano (>4 anni)</li>
+                    <li><strong>Suini:</strong> Suinello (0-2 mesi), Grasso (2-6 mesi), Adulto (>6 mesi)</li>
+                </ul>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

@@ -1,0 +1,303 @@
+{% extends 'base.html' %}
+
+{% block title %}Report Consulenza Credito - {{ azienda.denominazione or azienda.cuaa }}{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <h2><i class="bi bi-file-earmark-pdf"></i> Report di Consulenza Credito</h2>
+    <div>
+        <a href="{{ url_for('azienda_dettaglio', azienda_id=azienda.id) }}" class="btn btn-outline-secondary"><i class="bi bi-arrow-left"></i> Torna all'Azienda</a>
+        <a href="{{ url_for('terreni_proprietario', azienda_id=azienda.id) }}" class="btn btn-outline-info"><i class="bi bi-geo-alt"></i> Terreni per Proprietario</a>
+        <button class="btn btn-primary" onclick="window.print()"><i class="bi bi-printer"></i> Stampa / PDF</button>
+    </div>
+</div>
+
+<div class="report-container">
+    <div class="text-center mb-4">
+        <h1 class="text-primary">DARE CREDITO ALL'IMPRESA</h1>
+        <h4>Report di Consulenza Finanziaria Agricola</h4>
+        <p class="text-muted">Regione Marche &nbsp;|&nbsp; Standard BPOL / ISMEA &nbsp;|&nbsp; Modello PROGETTO SRH01</p>
+    </div>
+
+    <hr>
+
+    <div class="section mb-4">
+        <h3><i class="bi bi-person-badge"></i> 1. Dati Anagrafici Azienda</h3>
+        <div class="row">
+            <div class="col-md-6">
+                <p><strong>Denominazione:</strong> {{ azienda.denominazione or 'N/D' }}</p>
+                <p><strong>CUAA:</strong> {{ azienda.cuaa }}</p>
+                <p><strong>Partita IVA:</strong> {{ azienda.partita_iva or 'N/D' }}</p>
+                <p><strong>Forma Giuridica:</strong> {{ azienda.forma_giuridica or 'N/D' }}</p>
+                <p><strong>Titolare C.F.:</strong> {{ azienda.titolare_cf or 'N/D' }}</p>
+                <p><strong>Titolare Nome:</strong> {{ azienda.titolare_nome or 'N/D' }}</p>
+            </div>
+            <div class="col-md-6">
+                <p><strong>Codice ATECO:</strong> {{ azienda.ateco or 'N/D' }}</p>
+                <p><strong>REA:</strong> {{ azienda.numero_rea or 'N/D' }}</p>
+                <p><strong>Indirizzo:</strong> {{ azienda.indirizzo or 'N/D' }}</p>
+                <p><strong>CAP:</strong> {{ azienda.cap or 'N/D' }}</p>
+                <p><strong>Comune:</strong> {{ azienda.comune or 'N/D' }}</p>
+                <p><strong>Prov.:</strong> {{ azienda.provincia or 'N/D' }}</p>
+                <p><strong>PEC:</strong> {{ azienda.pec or 'N/D' }}</p>
+            </div>
+        </div>
+    </div>
+</div>
+    <div class="section mb-4">
+        <h3><i class="bi bi-geo-alt"></i> 2. Consistenza Colturale e Territoriale</h3>
+        <p>Superficie totale aziendale: <strong>{{ "%.2f"|format(particelle|map(attribute='superficie_ha')|sum|default(0)) }} Ha</strong></p>
+        <div class="table-responsive">
+            <table class="table table-striped table-sm">
+                <thead>
+                    <tr>
+                        <th>Comune</th>
+                        <th>Foglio</th>
+                        <th>Particella</th>
+                        <th>Sup. Cat. (ha)</th>
+                        <th>Occupazione Suolo</th>
+                        <th>Destinazione Uso</th>
+                        <th>Qualità</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for p in particelle %}
+                    {% set uso = p.uso_suolo.first() %}
+                    <tr>
+                        <td>{{ p.comune or 'N/D' }}</td>
+                        <td>{{ p.foglio or 'N/D' }}</td>
+                        <td><code>{{ p.particella or 'N/D' }}</code></td>
+                        <td>{{ "%.2f"|format(p.superficie_ha) if p.superficie_ha else 'N/D' }}</td>
+                        <td>{{ uso.occupazione_suolo if uso else 'N/D' }}</td>
+                        <td>{{ uso.destinazione_uso if uso else 'N/D' }}</td>
+                        <td>{{ uso.qualita if uso else 'N/D' }}</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <div class="section mb-4">
+        <h3><i class="bi bi-cow"></i> 3. Consistenza Allevamento (BDN)</h3>
+        {% if allevamenti %}
+        <div class="table-responsive">
+            <table class="table table-striped table-sm">
+                <thead>
+                    <tr>
+                        <th>Specie</th>
+                        <th>Categoria</th>
+                        <th>Consistenza Capi</th>
+                        <th>UBA</th>
+                        <th>Tipo Produzione</th>
+                        <th>Indirizzo Allevamento</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for z in allevamenti %}
+                    <tr>
+                        <td>{{ z.specie_allevata or 'N/D' }}</td>
+                        <td>{{ z.categoria or 'N/D' }}</td>
+                        <td>{{ z.consistenza_capi or 'N/D' }}</td>
+                        <td>{{ z.uba or 'N/D' }}</td>
+                        <td>{{ z.tipo_produzione or 'N/D' }}</td>
+                        <td>{{ z.indirizzo or 'N/D' }}</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% else %}
+        <p class="text-muted">Nessun dato zootecnico disponibile.</p>
+        {% endif %}
+    </div>
+</div>
+    <div class="section mb-4">
+        <h3><i class="bi bi-houses"></i> 4. Terreni Gestiti per Protocollo di Possesso</h3>
+        <p class="text-muted">Consistenza fondiaria raggruppata per contratto di affitto/possesso.</p>
+        {% set per_protocollo = {} %}
+        {% set ordine = [] %}
+        {% for p in particelle %}
+            {% set proto = p.protocollo_agea or 'SENZA_PROTOCOLLO' %}
+            {% if proto not in per_protocollo %}
+                {% set _ = per_protocollo.setdefault(proto, []) %}
+                {% set _ = ordine.append(proto) %}
+            {% endif %}
+            {% set _ = per_protocollo[proto].append(p) %}
+        {% endfor %}
+        {% for proto in ordine %}
+        {% set righe = per_protocollo[proto] %}
+        {% set sup_tot = righe|sum(attribute='superficie_ha') if righe|selectattr('superficie_ha')|list else 0 %}
+        <div class="mb-3 border rounded p-2 bg-light">
+            <h6>Protocollo: {{ proto }}</h6>
+            <p class="small mb-1">
+                <strong>Comune:</strong> {{ righe[0].comune or 'N/D' }} |
+                <strong>Conduzione:</strong> {{ righe[0].forma_conduzione or 'N/D' }} |
+                <strong>Proprietario:</strong> {{ righe[0].proprietario or 'N/D' }} |
+                <strong>Canone:</strong> {{ righe[0].canone or 'N/D' }} |
+                <strong>Sup. Totale:</strong> {{ "%.2f"|format(sup_tot) if sup_tot else '0.00' }} Ha |
+                <strong>Particelle:</strong> {{ righe|length }}
+            </p>
+            <div class="table-responsive">
+                <table class="table table-sm table-bordered">
+                    <thead class="table-light">
+                        <tr>
+                            <th>Foglio</th><th>Particella</th><th>Sub</th><th>Sup. Cat.</th><th>Inizio</th><th>Fine Affitto</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for t in righe %}
+                        <tr>
+                            <td>{{ t.foglio or 'N/D' }}</td>
+                            <td><code>{{ t.particella or 'N/D' }}</code></td>
+                            <td>{{ t.sub or '-' }}</td>
+                            <td>{{ t.superficie_catastale or 'N/D' }}</td>
+                            <td>{{ t.data_inizio or '-' }}</td>
+                            <td>{{ t.data_fine or '-' }}</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+        {% endfor %}
+    </div>
+
+    <div class="section mb-4">
+        <h3><i class="bi bi-bar-chart"></i> 4b. Riepilogo Entrate e Uscite per Anno</h3>
+        {% if riepilogo_anni %}
+        <div class="table-responsive">
+            <table class="table table-striped table-sm">
+                <thead class="table-light">
+                    <tr>
+                        <th>Anno</th>
+                        <th>Entrate (€)</th>
+                        <th>Uscite (€)</th>
+                        <th>Saldo (€)</th>
+                        <th>N. Fatture</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for r in riepilogo_anni %}
+                    <tr>
+                        <td><strong>{{ r.anno }}</strong></td>
+                        <td>{{ "%.2f"|format(r.entrate) }}</td>
+                        <td>{{ "%.2f"|format(r.uscite) }}</td>
+                        <td class="fw-bold {{ 'text-success' if r.entrate >= r.uscite else 'text-danger' }}">
+                            {{ "%.2f"|format(r.entrate - r.uscite) }}
+                        </td>
+                        <td>{{ r.n_fatture }}</td>
+                    </tr>
+                    {% endfor %}
+                    <tr class="table-active fw-bold">
+                        <td>Totale</td>
+                        <td>{{ "%.2f"|format(riepilogo_anni|sum(attribute='entrate')) }}</td>
+                        <td>{{ "%.2f"|format(riepilogo_anni|sum(attribute='uscite')) }}</td>
+                        <td>{{ "%.2f"|format((riepilogo_anni|sum(attribute='entrate') - riepilogo_anni|sum(attribute='uscite'))) }}</td>
+                        <td>{{ fatture|length }}</td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+        {% else %}
+        <p class="text-muted">Nessun dato fatture disponibile per il riepilogo per anno.</p>
+        {% endif %}
+    </div>
+
+    <div class="section mb-4">
+        <h3><i class="bi bi-box-seam"></i> 4c. Riepilogo Entrate e Uscite per Anno e Categoria Prodotto</h3>
+        {% if riepilogo_categorie %}
+        {% for anno, categorie in riepilogo_categorie.items() %}
+        <div class="card mb-3">
+            <div class="card-header bg-light"><strong>Anno {{ anno }}</strong></div>
+            <div class="card-body">
+                <div class="table-responsive">
+                    <table class="table table-striped table-sm">
+                        <thead class="table-light">
+                            <tr>
+                                <th>Categoria Prodotto</th>
+                                <th>Entrate (€)</th>
+                                <th>Uscite (€)</th>
+                                <th>Saldo (€)</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for cat, dati in categorie.items() %}
+                            <tr>
+                                <td>{{ cat }}</td>
+                                <td>{{ "%.2f"|format(dati.entrate) }}</td>
+                                <td>{{ "%.2f"|format(dati.uscite) }}</td>
+                                <td class="fw-bold {{ 'text-success' if dati.entrate >= dati.uscite else 'text-danger' }}">
+                                    {{ "%.2f"|format(dati.entrate - dati.uscite) }}
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+        {% endfor %}
+        {% else %}
+        <p class="text-muted">Nessun dato per categoria prodotto disponibile.</p>
+        {% endif %}
+    </div>
+
+    <div class="section mb-4">
+        <h3><i class="bi bi-credit-card"></i> 5. Centrale Rischi e Esposizioni Bancarie</h3>
+        {% if finanziamenti %}
+        <div class="table-responsive">
+            <table class="table table-striped table-sm">
+                <thead>
+                    <tr>
+                        <th>Banca</th>
+                        <th>Tipo</th>
+                        <th>Importo</th>
+                        <th>Rata Mensile</th>
+                        <th>Residuo</th>
+                        <th>Scadenza</th>
+                        <th>Segnalazione CRIF</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for f in finanziamenti %}
+                    <tr>
+                        <td>{{ f.banca or 'N/D' }}</td>
+                        <td>{{ f.tipo or 'N/D' }}</td>
+                        <td>€ {{ "%.2f"|format(f.importo) if f.importo else 'N/D' }}</td>
+                        <td>€ {{ "%.2f"|format(f.rata_mensile) if f.rata_mensile else 'N/D' }}</td>
+                        <td>€ {{ "%.2f"|format(f.residuo) if f.residuo else 'N/D' }}</td>
+                        <td>{{ f.scadenza or 'N/D' }}</td>
+                        <td>{{ f.segnalazione_crif or 'N/D' }}</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% else %}
+        <p class="text-muted">Nessuna esposizione bancaria caricata.</p>
+        {% endif %}
+    </div>
+
+    <div class="section mb-4">
+        <h3><i class="bi bi-check2-circle"></i> 6. Valutazione e Raccomandazioni (BPOL/ISMEA)</h3>
+        <div class="card bg-light">
+            <div class="card-body">
+                <ul>
+                    <li><strong>Garanzie ISMEA:</strong> Valutare l'accesso a garanzie dirette o fideiussioni ISMEA per migliorare le condizioni del finanziamento.</li>
+                    <li><strong>DSCR:</strong> Calcolare il Debt Service Coverage Ratio per verificare la sostenibilità del debito.</li>
+                    <li><strong>Controllo Fondiario:</strong> Verificare la coincidenza tra scadenze affitto e piano di rimborso del finanziamento.</li>
+                    <li><strong>Piano di Coltivazione:</strong> Allineare il piano colturale con la superficie effettivamente condotta e disponibile.</li>
+                    <li><strong>Business Plan Bancabile:</strong> Predisporre un piano economico-finanziario con flussi di cassa prospettici.</li>
+                </ul>
+            </div>
+        </div>
+    </div>
+
+    <hr>
+    <div class="text-center text-muted">
+        <small>Report generato automaticamente dal sistema Credit Advisory - Regione Marche</small><br>
+        <small>Data: {{ now.strftime('%d/%m/%Y %H:%M') if now else '' }}</small>
+    </div>
+</div>
+{% endblock %}

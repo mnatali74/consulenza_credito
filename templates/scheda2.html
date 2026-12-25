@@ -1,0 +1,42 @@
+{% extends 'base.html' %}
+
+{% block title %}Scheda 2 - OCR e LLM{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+    <div class="col-md-8">
+        <div class="card shadow">
+            <div class="card-header bg-info text-white">
+                <h4><i class="bi bi-text-center"></i> Scheda 2 - Integrazione Dati Non Strutturati</h4>
+            </div>
+            <div class="card-body">
+                <p class="text-muted">Carica scansioni o documenti immagine per estrarre note qualitative e dati mancanti tramite OCR e LLM (OpenAI).</p>
+
+                <form method="POST" enctype="multipart/form-data">
+                    <div class="mb-4">
+                        <label class="form-label">File immagine/scansione (JPG, PNG, PDF)</label>
+                        <input type="file" class="form-control" name="documento_scan" accept=".jpg,.jpeg,.png,.pdf">
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Chiave API OpenAI (opzionale, se non in .env)</label>
+                        <input type="password" class="form-control" name="openai_api_key" placeholder="sk-...">
+                        <div class="form-text">Usata per l'estrazione intelligente di note qualitative dai documenti.</div>
+                    </div>
+                    <button type="submit" class="btn btn-info btn-lg w-100">
+                        <i class="bi bi-magic"></i> Esegui OCR + Estrazione LLM
+                    </button>
+                </form>
+
+                <hr class="my-4">
+
+                <div class="alert alert-warning">
+                    <h6><i class="bi bi-exclamation-triangle"></i> Nota sull'implementazione</h6>
+                    <p class="mb-0">La Scheda 2 è predisposta per l'integrazione OCR (Tesseract) e LLM (OpenAI). I dati estratti verranno salvati nella <strong>Scheda di Rilevazione Dati</strong> con stato "completata".</p>
+                </div>
+
+                <a href="{{ url_for('index') }}" class="btn btn-secondary">Torna alla Home</a>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

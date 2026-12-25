@@ -1,0 +1,114 @@
+{% extends 'base.html' %}
+
+{% block title %}Beni Immobiliari - {{ azienda.denominazione or azienda.cuaa }}{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <h2><i class="bi bi-house"></i> Beni Immobiliari</h2>
+    <div>
+        <a href="{{ url_for('azienda_dettaglio', azienda_id=azienda.id) }}" class="btn btn-outline-secondary">
+            <i class="bi bi-arrow-left"></i> Torna all'Azienda
+        </a>
+        <a href="{{ url_for('import_visura', azienda_id=azienda.id) }}" class="btn btn-primary">
+            <i class="bi bi-cloud-arrow-up-fill"></i> Importa Visura
+        </a>
+    </div>
+</div>
+
+{% if beni %}
+<div class="card mb-4">
+    <div class="card-header bg-light"><strong>Elenco Beni Immobiliari ({{ beni|length }})</strong></div>
+    <div class="card-body">
+        <div class="table-responsive">
+            <table class="table table-striped table-hover" id="tabellaBeniImmobiliari">
+                <thead>
+                    <tr>
+                        <th>Comune</th>
+                        <th>Tipo</th>
+                        <th>Foglio</th>
+                        <th>Particella</th>
+                        <th>Sub</th>
+                        <th>Categoria</th>
+                        <th>Consistenza</th>
+                        <th>Rendita (€)</th>
+                        <th>Diritto Reale</th>
+                        <th>Quota</th>
+                        <th>Intestatario</th>
+                        <th>Azioni</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for b in beni %}
+                    <tr>
+                        <td>{{ b.comune or 'N/D' }}</td>
+                        <td><span class="badge bg-{{ 'info' if b.tipo_catastale == 'Fabbricati' else 'secondary' }}">{{ b.tipo_catastale or 'N/D' }}</span></td>
+                        <td>{{ b.foglio or 'N/D' }}</td>
+                        <td><code>{{ b.particella or 'N/D' }}</code></td>
+                        <td>{{ b.sub or '-' }}</td>
+                        <td>{{ b.categoria or 'N/D' }}</td>
+                        <td>{{ b.consistenza or 'N/D' }}</td>
+                        <td>{{ "%.2f"|format(b.rendita) if b.rendita else 'N/D' }}</td>
+                        <td>{{ b.diritto_reale or 'N/D' }}</td>
+                        <td>{{ b.quota_proprieta or 'N/D' }}</td>
+                        <td>{{ b.intestatario or 'N/D' }}</td>
+                        <td>
+                            <a href="#" class="btn btn-sm btn-outline-primary"><i class="bi bi-pencil"></i></a>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<div class="row mb-4">
+    <div class="col-md-6">
+        <div class="card bg-light">
+            <div class="card-header"><i class="bi bi-info-circle"></i> Riepilogo per Comune</div>
+            <div class="card-body">
+                {% set comuni = {} %}
+                {% for b in beni %}
+                    {% set c = b.comune or 'N/D' %}
+                    {% if c not in comuni %}
+                        {% set _ = comuni.__setitem__(c, []) %}
+                    {% endif %}
+                    {% set _ = comuni[c].append(b) %}
+                {% endfor %}
+                {% for c, beni_c in comuni.items() %}
+                <p><strong>{{ c }}</strong>: {{ beni_c|length }} immobile/i</p>
+                {% endfor %}
+            </div>
+        </div>
+    </div>
+    <div class="col-md-6">
+        <div class="card bg-light">
+            <div class="card-header"><i class="bi bi-currency-euro"></i> Riepilogo Rendite</div>
+            <div class="card-body">
+                <p><strong>Rendita totale:</strong> {{ "%.2f"|format((beni|selectattr('rendita')|map(attribute='rendita')|list)|sum) }} €</td>
+                <p><strong>N. Fabbricati:</strong> {{ beni|selectattr('tipo_catastale', 'equalto', 'Fabbricati')|list|length }}</p>
+                <p><strong>N. Terreni:</strong> {{ beni|selectattr('tipo_catastale', 'equalto', 'Terreni')|list|length }}</p>
+            </div>
+        </div>
+    </div>
+</div>
+{% else %}
+<div class="text-center py-5">
+    <i class="bi bi-house" style="font-size: 4rem; color: #dee2e6;"></i>
+    <h3 class="mt-3">Nessun bene immobiliare caricato</h3>
+    <p class="text-muted">Importa una Visura Catastale per estrarre i beni immobili di proprietà dell'azienda.</p>
+    <a href="{{ url_for('import_visura', azienda_id=azienda.id) }}" class="btn btn-primary">Importa Visura</a>
+</div>
+{% endif %}
+
+{% block scripts %}
+<script>
+$(document).ready(function() {
+    $('#tabellaBeniImmobiliari').DataTable({
+        language: { url: 'https://cdn.datatables.net/plug-ins/1.13.8/i18n/it-IT.json' },
+        pageLength: 25
+    });
+});
+</script>
+{% endblock %}
+{% endblock %}
